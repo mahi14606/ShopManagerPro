@@ -27,17 +27,16 @@ const iconColors = [
 ];
 
 export default function QuickActionCard({ title, icon, onClick, variant = "default", index = 0 }: QuickActionCardProps) {
-  const isPrimary = variant === "primary";
   const colorIndex = index % colors.length;
   
   return (
     <Card 
-      className={`cursor-pointer hover-elevate active-elevate-2 ${isPrimary ? 'bg-primary text-primary-foreground border-primary-border' : colors[colorIndex]}`}
+      className={`cursor-pointer hover-elevate active-elevate-2 ${colors[colorIndex]}`}
       onClick={onClick}
       data-testid={`action-${title.toLowerCase().replace(/\s+/g, '-')}`}
     >
       <CardContent className="p-4 flex flex-col items-center justify-center gap-2 text-center">
-        <div className={`p-3 rounded-md ${isPrimary ? 'bg-primary-foreground/20' : iconColors[colorIndex]}`}>
+        <div className={`p-3 rounded-md ${iconColors[colorIndex]}`}>
           {icon}
         </div>
         <span className="text-sm font-medium">{title}</span>

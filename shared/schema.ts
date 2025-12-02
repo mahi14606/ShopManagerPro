@@ -3,13 +3,61 @@ import { pgTable, text, varchar, integer, decimal, timestamp, boolean, date } fr
 import { createInsertSchema } from "drizzle-zod";
 import { z } from "zod";
 
+// Shops table
+export const shops = pgTable("shops", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  name: text("name").notNull(),
+  email: text("email"),
+  phone: text("phone"),
+  address: text("address"),
+  city: text("city"),
+  state: text("state"),
+  gstNumber: text("gst_number"),
+  masterUserId: varchar("master_user_id").references(() => users.id),
+  type: text("type").notNull().default("single"), // single or multi_franchise
+  isActive: boolean("is_active").notNull().default(true),
+  createdAt: timestamp("created_at").notNull().defaultNow(),
+});
+
+export const insertShopSchema = createInsertSchema(shops).omit({
+  id: true,
+  createdAt: true,
+});
+export type InsertShop = z.infer<typeof insertShopSchema>;
+export type Shop = typeof shops.$inferSelect;
+
+// Franchises table
+export const franchises = pgTable("franchises", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  shopId: varchar("shop_id").notNull().references(() => shops.id),
+  name: text("name").notNull(),
+  email: text("email"),
+  phone: text("phone"),
+  address: text("address"),
+  city: text("city"),
+  state: text("state"),
+  gstNumber: text("gst_number"),
+  isActive: boolean("is_active").notNull().default(true),
+  createdAt: timestamp("created_at").notNull().defaultNow(),
+});
+
+export const insertFranchiseSchema = createInsertSchema(franchises).omit({
+  id: true,
+  createdAt: true,
+});
+export type InsertFranchise = z.infer<typeof insertFranchiseSchema>;
+export type Franchise = typeof franchises.$inferSelect;
+
 // Users table with role-based access
 export const users = pgTable("users", {
   id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
   name: text("name").notNull(),
   email: text("email").notNull().unique(),
   password: text("password").notNull(),
-  role: text("role").notNull().default("cashier"), // admin, manager, cashier
+  role: text("role").notNull().default("cashier"), // master, admin, manager, cashier
+  shopId: varchar("shop_id").references(() => shops.id),
+  franchiseId: varchar("franchise_id").references(() => franchises.id),
+  isMasterUser: boolean("is_master_user").notNull().default(false),
   isActive: boolean("is_active").notNull().default(true),
   lastLogin: timestamp("last_login"),
   createdAt: timestamp("created_at").notNull().defaultNow(),
@@ -26,8 +74,10 @@ export type User = typeof users.$inferSelect;
 // Products table
 export const products = pgTable("products", {
   id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  shopId: varchar("shop_id").notNull().references(() => shops.id),
+  franchiseId: varchar("franchise_id").references(() => franchises.id),
   name: text("name").notNull(),
-  sku: text("sku").notNull().unique(),
+  sku: text("sku").notNull(),
   price: decimal("price", { precision: 10, scale: 2 }).notNull(),
   stock: integer("stock").notNull().default(0),
   category: text("category").notNull(),
@@ -45,6 +95,8 @@ export type Product = typeof products.$inferSelect;
 // Customers table
 export const customers = pgTable("customers", {
   id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  shopId: varchar("shop_id").notNull().references(() => shops.id),
+  franchiseId: varchar("franchise_id").references(() => franchises.id),
   name: text("name").notNull(),
   phone: text("phone").notNull(),
   email: text("email"),
@@ -65,6 +117,8 @@ export type Customer = typeof customers.$inferSelect;
 // Suppliers table
 export const suppliers = pgTable("suppliers", {
   id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  shopId: varchar("shop_id").notNull().references(() => shops.id),
+  franchiseId: varchar("franchise_id").references(() => franchises.id),
   name: text("name").notNull(),
   phone: text("phone").notNull(),
   company: text("company"),
@@ -86,7 +140,9 @@ export type Supplier = typeof suppliers.$inferSelect;
 // Sales/Bills table
 export const sales = pgTable("sales", {
   id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
-  billNumber: text("bill_number").notNull().unique(),
+  shopId: varchar("shop_id").notNull().references(() => shops.id),
+  franchiseId: varchar("franchise_id").references(() => franchises.id),
+  billNumber: text("bill_number").notNull(),
   customerId: varchar("customer_id").references(() => customers.id),
   userId: varchar("user_id").references(() => users.id),
   subtotal: decimal("subtotal", { precision: 10, scale: 2 }).notNull(),
@@ -95,6 +151,7 @@ export const sales = pgTable("sales", {
   grandTotal: decimal("grand_total", { precision: 10, scale: 2 }).notNull(),
   paymentMethod: text("payment_method").notNull(), // cash, credit, upi
   status: text("status").notNull().default("completed"), // completed, cancelled
+  billSentVia: text("bill_sent_via"), // email, whatsapp, sms, none
   createdAt: timestamp("created_at").notNull().defaultNow(),
 });
 

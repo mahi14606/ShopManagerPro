@@ -77,11 +77,14 @@ export function AppSidebar() {
     return (
       <SidebarMenuItem key={item.title}>
         <SidebarMenuButton 
-          asChild 
           isActive={isActive}
-          onClick={() => setOpen(false)}
         >
-          <Link href={item.url} data-testid={`nav-${item.title.toLowerCase().replace(/\s+/g, '-')}`}>
+          <Link 
+            href={item.url} 
+            data-testid={`nav-${item.title.toLowerCase().replace(/\s+/g, '-')}`}
+            onClick={() => setOpen(false)}
+            className="flex items-center gap-2 w-full"
+          >
             <Icon className="h-4 w-4" />
             <span>{item.title}</span>
             {badgeCount > 0 && (

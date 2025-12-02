@@ -99,7 +99,6 @@ export default function Dashboard() {
                   title="New Sale"
                   icon={<ShoppingCart className="h-6 w-6" />}
                   onClick={() => setLocation("/pos")}
-                  variant="primary"
                   index={0}
                 />
                 <QuickActionCard
