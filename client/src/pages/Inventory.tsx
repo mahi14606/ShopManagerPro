@@ -134,7 +134,7 @@ export default function Inventory() {
         open={showAddStock}
         onOpenChange={setShowAddStock}
         products={products}
-        suppliers={mockSuppliers}
+        suppliers={suppliers as Supplier[]}
         selectedProduct={selectedProduct}
         onSave={handleAddStock}
       />
