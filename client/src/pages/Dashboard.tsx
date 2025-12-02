@@ -65,14 +65,12 @@ export default function Dashboard() {
           title="Today's Sales"
           value={`₹${todaySales.toLocaleString(undefined, { maximumFractionDigits: 0 })}`}
           icon={<IndianRupee className="h-5 w-5" />}
-          trend={{ value: 12.5, isPositive: true }}
           subtitle={`${todayTransactions} transactions`}
         />
         <MetricCard
           title="Pending Collections"
           value={`₹${pendingCollections.toLocaleString(undefined, { maximumFractionDigits: 0 })}`}
           icon={<CreditCard className="h-5 w-5" />}
-          trend={{ value: -5.2, isPositive: false }}
           subtitle={`${customersData.length} customers`}
         />
         <MetricCard
@@ -85,7 +83,6 @@ export default function Dashboard() {
           title="Total Products"
           value={productsData.length.toString()}
           icon={<Package className="h-5 w-5" />}
-          trend={{ value: 3.1, isPositive: true }}
           subtitle="In inventory"
         />
       </div>
@@ -103,31 +100,37 @@ export default function Dashboard() {
                   icon={<ShoppingCart className="h-6 w-6" />}
                   onClick={() => setLocation("/pos")}
                   variant="primary"
+                  index={0}
                 />
                 <QuickActionCard
                   title="Add Stock"
                   icon={<Package className="h-6 w-6" />}
                   onClick={() => setLocation("/inventory")}
+                  index={1}
                 />
                 <QuickActionCard
                   title="View Reports"
                   icon={<Receipt className="h-6 w-6" />}
                   onClick={() => setLocation("/reports")}
+                  index={2}
                 />
                 <QuickActionCard
                   title="Customers"
                   icon={<Users className="h-6 w-6" />}
                   onClick={() => setLocation("/customers")}
+                  index={3}
                 />
                 <QuickActionCard
                   title="Suppliers"
                   icon={<Truck className="h-6 w-6" />}
                   onClick={() => setLocation("/suppliers")}
+                  index={4}
                 />
                 <QuickActionCard
                   title="Reminders"
                   icon={<Bell className="h-6 w-6" />}
                   onClick={() => setLocation("/reminders")}
+                  index={5}
                 />
               </div>
             </CardContent>

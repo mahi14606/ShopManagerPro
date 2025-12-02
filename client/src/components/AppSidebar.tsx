@@ -1,4 +1,5 @@
 import { useLocation, Link } from "wouter";
+import { useQuery } from "@tanstack/react-query";
 import {
   Sidebar,
   SidebarContent,
@@ -10,6 +11,7 @@ import {
   SidebarMenuItem,
   SidebarHeader,
   SidebarFooter,
+  useSidebar,
 } from "@/components/ui/sidebar";
 import { Badge } from "@/components/ui/badge";
 import { Avatar, AvatarFallback } from "@/components/ui/avatar";
@@ -28,6 +30,7 @@ import {
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { useAuth } from "@/lib/auth-context";
+import { remindersAPI } from "@/lib/api";
 
 const mainMenuItems = [
   { title: "Dashboard", url: "/", icon: LayoutDashboard },
@@ -39,7 +42,7 @@ const mainMenuItems = [
 
 const reportMenuItems = [
   { title: "Reports", url: "/reports", icon: FileText },
-  { title: "Reminders", url: "/reminders", icon: Bell, badge: 3 },
+  { title: "Reminders", url: "/reminders", icon: Bell },
 ];
 
 const settingsMenuItems = [
@@ -50,24 +53,40 @@ const settingsMenuItems = [
 export function AppSidebar() {
   const [location] = useLocation();
   const { user, logout } = useAuth();
+  const { setOpen } = useSidebar();
+
+  const { data: reminders = [] } = useQuery({
+    queryKey: ["/api/reminders"],
+    queryFn: () => remindersAPI.list(),
+  });
+
+  const overdueReminders = reminders.filter((r: any) => {
+    const dueDate = new Date(r.dueDate);
+    return dueDate < new Date() && r.status !== "completed";
+  });
 
   // Fallback display if user is not loaded
   const displayName = user?.name || "User";
   const displayRole = user?.role ? user.role.charAt(0).toUpperCase() + user.role.slice(1) : "Guest";
 
-  const renderMenuItem = (item: { title: string; url: string; icon: React.ElementType; badge?: number }) => {
+  const renderMenuItem = (item: { title: string; url: string; icon: React.ElementType }) => {
     const isActive = location === item.url;
     const Icon = item.icon;
+    const badgeCount = item.title === "Reminders" ? overdueReminders.length : 0;
 
     return (
       <SidebarMenuItem key={item.title}>
-        <SidebarMenuButton asChild isActive={isActive}>
+        <SidebarMenuButton 
+          asChild 
+          isActive={isActive}
+          onClick={() => setOpen(false)}
+        >
           <Link href={item.url} data-testid={`nav-${item.title.toLowerCase().replace(/\s+/g, '-')}`}>
             <Icon className="h-4 w-4" />
             <span>{item.title}</span>
-            {item.badge && (
+            {badgeCount > 0 && (
               <Badge variant="destructive" className="ml-auto text-xs h-5 px-1.5">
-                {item.badge}
+                {badgeCount}
               </Badge>
             )}
           </Link>
