@@ -1,68 +1,107 @@
 import { useState } from "react";
+import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import InventoryTable from "@/components/InventoryTable";
 import AddProductDialog from "@/components/AddProductDialog";
 import AddStockDialog from "@/components/AddStockDialog";
 import type { Product } from "@/components/ProductCard";
 import type { Supplier } from "@/components/SupplierCard";
 import { useToast } from "@/hooks/use-toast";
-
-// todo: remove mock functionality
-const initialProducts: Product[] = [
-  { id: "1", name: "Basmati Rice Premium 5kg", sku: "RICE001", price: 1200, stock: 45, category: "Grains", gstRate: 5 },
-  { id: "2", name: "Tata Salt 1kg", sku: "SALT001", price: 28, stock: 8, category: "Essentials", gstRate: 0 },
-  { id: "3", name: "Sunflower Oil 1L", sku: "OIL001", price: 180, stock: 0, category: "Oils", gstRate: 5 },
-  { id: "4", name: "Fortune Refined Oil 5L", sku: "OIL002", price: 750, stock: 25, category: "Oils", gstRate: 5 },
-  { id: "5", name: "Aashirvaad Atta 10kg", sku: "FLOUR001", price: 450, stock: 60, category: "Grains", gstRate: 0 },
-  { id: "6", name: "Sugar 1kg", sku: "SUGAR001", price: 45, stock: 150, category: "Essentials", gstRate: 0 },
-  { id: "7", name: "Toor Dal 1kg", sku: "DAL001", price: 140, stock: 5, category: "Pulses", gstRate: 0 },
-  { id: "8", name: "Masoor Dal 1kg", sku: "DAL002", price: 95, stock: 35, category: "Pulses", gstRate: 0 },
-];
-
-const mockSuppliers: Supplier[] = [
-  { id: "1", name: "ABC Distributors", phone: "9876543210", company: "ABC Trading Co.", pendingAmount: 45000 },
-  { id: "2", name: "XYZ Wholesalers", phone: "9123456789", company: "XYZ Pvt Ltd", pendingAmount: 0 },
-  { id: "3", name: "Metro Supplies", phone: "9988776655", pendingAmount: 28000 },
-];
+import { productsAPI, suppliersAPI, stockAPI } from "@/lib/api";
 
 export default function Inventory() {
   const { toast } = useToast();
-  const [products, setProducts] = useState(initialProducts);
+  const queryClient = useQueryClient();
   const [showAddProduct, setShowAddProduct] = useState(false);
   const [showAddStock, setShowAddStock] = useState(false);
   const [selectedProduct, setSelectedProduct] = useState<Product | undefined>();
 
-  const handleAddProduct = (product: Omit<Product, "id">) => {
-    const newProduct: Product = {
-      ...product,
-      id: Date.now().toString(),
-    };
-    setProducts((prev) => [...prev, newProduct]);
-    toast({
-      title: "Product Added",
-      description: `${product.name} has been added to inventory.`,
-    });
+  // Fetch products from API
+  const { data: products = [] } = useQuery({
+    queryKey: ["/api/products"],
+    queryFn: () => productsAPI.list(),
+  });
+
+  // Fetch suppliers from API
+  const { data: suppliers = [] } = useQuery({
+    queryKey: ["/api/suppliers"],
+    queryFn: () => suppliersAPI.list(),
+  });
+
+  // Create product mutation
+  const createProductMutation = useMutation({
+    mutationFn: (product: any) => productsAPI.create(product),
+    onSuccess: () => {
+      toast({
+        title: "Product Added",
+        description: "Product has been added to inventory.",
+      });
+      queryClient.invalidateQueries({ queryKey: ["/api/products"] });
+      setShowAddProduct(false);
+    },
+    onError: () => {
+      toast({
+        title: "Error",
+        description: "Failed to add product. Please try again.",
+        variant: "destructive",
+      });
+    },
+  });
+
+  // Add stock mutation
+  const addStockMutation = useMutation({
+    mutationFn: (entry: any) => stockAPI.create(entry),
+    onSuccess: () => {
+      toast({
+        title: "Stock Updated",
+        description: "Stock has been added successfully.",
+      });
+      queryClient.invalidateQueries({ queryKey: ["/api/products"] });
+      setShowAddStock(false);
+    },
+    onError: () => {
+      toast({
+        title: "Error",
+        description: "Failed to add stock. Please try again.",
+        variant: "destructive",
+      });
+    },
+  });
+
+  // Delete product mutation
+  const deleteProductMutation = useMutation({
+    mutationFn: (productId: string) => productsAPI.delete(productId),
+    onSuccess: () => {
+      toast({
+        title: "Product Deleted",
+        description: "Product has been removed from inventory.",
+      });
+      queryClient.invalidateQueries({ queryKey: ["/api/products"] });
+    },
+    onError: () => {
+      toast({
+        title: "Error",
+        description: "Failed to delete product. Please try again.",
+        variant: "destructive",
+      });
+    },
+  });
+
+  const handleAddProduct = (product: any) => {
+    createProductMutation.mutate(product);
   };
 
-  const handleAddStock = (entry: { productId: string; quantity: number }) => {
-    setProducts((prev) =>
-      prev.map((p) =>
-        p.id === entry.productId
-          ? { ...p, stock: p.stock + entry.quantity }
-          : p
-      )
-    );
-    toast({
-      title: "Stock Updated",
-      description: `Added ${entry.quantity} units to inventory.`,
+  const handleAddStock = (entry: { productId: string; quantity: number; supplierId?: string; notes?: string }) => {
+    addStockMutation.mutate({
+      productId: entry.productId,
+      quantity: entry.quantity,
+      supplierId: entry.supplierId,
+      notes: entry.notes,
+      entryDate: new Date().toISOString().split("T")[0],
     });
   };
 
   const handleDeleteProduct = (product: Product) => {
-    setProducts((prev) => prev.filter((p) => p.id !== product.id));
-    toast({
-      title: "Product Deleted",
-      description: `${product.name} has been removed from inventory.`,
-    });
+    deleteProductMutation.mutate(product.id);
   };
 
   return (
