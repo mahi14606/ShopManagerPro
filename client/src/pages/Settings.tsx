@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -9,9 +10,11 @@ import { Badge } from "@/components/ui/badge";
 import SyncStatus from "@/components/SyncStatus";
 import { Save, RefreshCw, Store, FileText, Cloud } from "lucide-react";
 import { useToast } from "@/hooks/use-toast";
+import { settingsAPI, apiRequest } from "@/lib/api";
 
 export default function Settings() {
   const { toast } = useToast();
+  const queryClient = useQueryClient();
   const [shopName, setShopName] = useState("ShopManager Store");
   const [shopAddress, setShopAddress] = useState("123 Main Street, City");
   const [gstin, setGstin] = useState("29XXXXX1234X1Z5");
@@ -21,19 +24,46 @@ export default function Settings() {
   const [lowStockThreshold, setLowStockThreshold] = useState("10");
   const [creditReminder, setCreditReminder] = useState(true);
 
-  const handleSave = () => {
-    toast({
-      title: "Settings Saved",
-      description: "Your settings have been saved successfully.",
-    });
-  };
+  const { data: settings } = useQuery({
+    queryKey: ["/api/settings"],
+    queryFn: () => settingsAPI.get(),
+    onSuccess: (data: any) => {
+      if (data) {
+        setShopName(data.shopName || "ShopManager Store");
+        setShopAddress(data.shopAddress || "");
+        setGstin(data.gstin || "");
+        setPhone(data.phone || "");
+        setAutoSync(data.autoSync ?? true);
+        setLowStockAlert(data.lowStockAlert ?? true);
+        setLowStockThreshold(data.lowStockThreshold?.toString() || "10");
+        setCreditReminder(data.creditReminder ?? true);
+      }
+    },
+  });
 
-  const handleSync = () => {
-    toast({
-      title: "Syncing...",
-      description: "Data is being synced with Google Sheets.",
-    });
-  };
+  const saveSettingsMutation = useMutation({
+    mutationFn: () => settingsAPI.update({
+      shopName,
+      shopAddress,
+      gstin,
+      phone,
+      autoSync,
+      lowStockAlert,
+      lowStockThreshold: parseInt(lowStockThreshold),
+      creditReminder,
+    }),
+    onSuccess: () => {
+      toast({ title: "Settings Saved", description: "Your settings have been saved successfully." });
+      queryClient.invalidateQueries({ queryKey: ["/api/settings"] });
+    },
+  });
+
+  const syncMutation = useMutation({
+    mutationFn: () => apiRequest("POST", "/api/sync", {}),
+    onSuccess: () => {
+      toast({ title: "Syncing...", description: "Data is being synced with Google Sheets." });
+    },
+  });
 
   return (
     <div className="p-6 space-y-6">
@@ -64,7 +94,6 @@ export default function Settings() {
                 value={shopName}
                 onChange={(e) => setShopName(e.target.value)}
                 placeholder="Enter shop name"
-                data-testid="input-shop-name"
               />
             </div>
             <div className="space-y-2">
@@ -74,7 +103,6 @@ export default function Settings() {
                 value={shopAddress}
                 onChange={(e) => setShopAddress(e.target.value)}
                 placeholder="Enter shop address"
-                data-testid="input-shop-address"
               />
             </div>
             <div className="grid grid-cols-2 gap-4">
@@ -85,7 +113,6 @@ export default function Settings() {
                   value={gstin}
                   onChange={(e) => setGstin(e.target.value)}
                   placeholder="Enter GSTIN"
-                  data-testid="input-gstin"
                 />
               </div>
               <div className="space-y-2">
@@ -95,7 +122,6 @@ export default function Settings() {
                   value={phone}
                   onChange={(e) => setPhone(e.target.value)}
                   placeholder="Enter phone"
-                  data-testid="input-shop-phone"
                 />
               </div>
             </div>
@@ -116,23 +142,19 @@ export default function Settings() {
                 <Label>Auto Sync</Label>
                 <p className="text-sm text-muted-foreground">Automatically sync data to Google Sheets</p>
               </div>
-              <Switch
-                checked={autoSync}
-                onCheckedChange={setAutoSync}
-                data-testid="switch-auto-sync"
-              />
+              <Switch checked={autoSync} onCheckedChange={setAutoSync} />
             </div>
             <Separator />
             <div className="space-y-2">
               <Label>Sync Status</Label>
               <div className="flex items-center gap-2">
-                <Badge variant="secondary" className="bg-green-100 text-green-700 dark:bg-green-900/30 dark:text-green-400">
+                <Badge className="bg-green-100 text-green-700 dark:bg-green-900/30 dark:text-green-400">
                   Connected
                 </Badge>
                 <span className="text-sm text-muted-foreground">Last synced: 5 min ago</span>
               </div>
             </div>
-            <Button variant="outline" onClick={handleSync} className="w-full" data-testid="btn-manual-sync">
+            <Button variant="outline" onClick={() => syncMutation.mutate()} className="w-full">
               <RefreshCw className="h-4 w-4 mr-2" />
               Sync Now
             </Button>
@@ -153,11 +175,7 @@ export default function Settings() {
                 <Label>Low Stock Alerts</Label>
                 <p className="text-sm text-muted-foreground">Get notified when stock is low</p>
               </div>
-              <Switch
-                checked={lowStockAlert}
-                onCheckedChange={setLowStockAlert}
-                data-testid="switch-low-stock-alert"
-              />
+              <Switch checked={lowStockAlert} onCheckedChange={setLowStockAlert} />
             </div>
             <div className="space-y-2">
               <Label htmlFor="threshold">Low Stock Threshold</Label>
@@ -167,7 +185,6 @@ export default function Settings() {
                 value={lowStockThreshold}
                 onChange={(e) => setLowStockThreshold(e.target.value)}
                 disabled={!lowStockAlert}
-                data-testid="input-low-stock-threshold"
               />
               <p className="text-xs text-muted-foreground">Alert when stock falls below this quantity</p>
             </div>
@@ -185,11 +202,7 @@ export default function Settings() {
                 <Label>Credit Reminders</Label>
                 <p className="text-sm text-muted-foreground">Show reminders for pending collections</p>
               </div>
-              <Switch
-                checked={creditReminder}
-                onCheckedChange={setCreditReminder}
-                data-testid="switch-credit-reminder"
-              />
+              <Switch checked={creditReminder} onCheckedChange={setCreditReminder} />
             </div>
             <Separator />
             <div className="p-3 rounded-md bg-muted/50">
@@ -203,7 +216,7 @@ export default function Settings() {
       </div>
 
       <div className="flex justify-end">
-        <Button onClick={handleSave} data-testid="btn-save-settings">
+        <Button onClick={() => saveSettingsMutation.mutate()} data-testid="btn-save-settings">
           <Save className="h-4 w-4 mr-2" />
           Save Settings
         </Button>

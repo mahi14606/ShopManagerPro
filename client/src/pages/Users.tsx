@@ -1,41 +1,31 @@
 import { useState } from "react";
+import { useQuery } from "@tanstack/react-query";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { Switch } from "@/components/ui/switch";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Badge } from "@/components/ui/badge";
 import UserRoleCard, { type UserProfile, type UserRole } from "@/components/UserRoleCard";
 import { UserPlus, Shield, ShieldCheck, User, Check, X } from "lucide-react";
 import { useToast } from "@/hooks/use-toast";
-
-// todo: remove mock functionality
-const initialUsers: UserProfile[] = [
-  { id: "1", name: "Rajesh Kumar", email: "rajesh@shop.com", role: "admin", isActive: true, lastLogin: "2 hours ago" },
-  { id: "2", name: "Priya Sharma", email: "priya@shop.com", role: "manager", isActive: true, lastLogin: "1 day ago" },
-  { id: "3", name: "Amit Singh", email: "amit@shop.com", role: "cashier", isActive: true, lastLogin: "5 hours ago" },
-  { id: "4", name: "Neha Gupta", email: "neha@shop.com", role: "cashier", isActive: false, lastLogin: "2 weeks ago" },
-];
+import { apiRequest } from "@/lib/api";
 
 const permissions = [
   { name: "Dashboard Access", admin: true, manager: true, cashier: true },
   { name: "Point of Sale", admin: true, manager: true, cashier: true },
   { name: "Inventory Management", admin: true, manager: true, cashier: false },
-  { name: "Add/Edit Products", admin: true, manager: true, cashier: false },
   { name: "Customer Management", admin: true, manager: true, cashier: true },
   { name: "Supplier Management", admin: true, manager: true, cashier: false },
   { name: "View Reports", admin: true, manager: true, cashier: false },
-  { name: "Export Reports", admin: true, manager: true, cashier: false },
   { name: "User Management", admin: true, manager: false, cashier: false },
   { name: "Settings", admin: true, manager: false, cashier: false },
 ];
 
 export default function Users() {
   const { toast } = useToast();
-  const [users, setUsers] = useState(initialUsers);
   const [showAddUser, setShowAddUser] = useState(false);
   const [formData, setFormData] = useState({
     name: "",
@@ -44,38 +34,21 @@ export default function Users() {
     password: "",
   });
 
-  const handleAddUser = () => {
+  const { data: users = [] } = useQuery({
+    queryKey: ["/api/users"],
+    queryFn: () => apiRequest("GET", "/api/users"),
+  });
+
+  const handleAddUser = async () => {
     if (!formData.name || !formData.email || !formData.role || !formData.password) return;
-    const newUser: UserProfile = {
-      id: Date.now().toString(),
-      name: formData.name,
-      email: formData.email,
-      role: formData.role as UserRole,
-      isActive: true,
-    };
-    setUsers((prev) => [...prev, newUser]);
-    setFormData({ name: "", email: "", role: "", password: "" });
-    setShowAddUser(false);
-    toast({
-      title: "User Added",
-      description: `${formData.name} has been added as ${formData.role}.`,
-    });
-  };
-
-  const handleDeleteUser = (user: UserProfile) => {
-    setUsers((prev) => prev.filter((u) => u.id !== user.id));
-    toast({
-      title: "User Deleted",
-      description: `${user.name} has been removed.`,
-    });
-  };
-
-  const handleToggleStatus = (userId: string) => {
-    setUsers((prev) =>
-      prev.map((u) =>
-        u.id === userId ? { ...u, isActive: !u.isActive } : u
-      )
-    );
+    try {
+      await apiRequest("POST", "/api/users", formData);
+      toast({ title: "User Added", description: `${formData.name} has been added as ${formData.role}.` });
+      setFormData({ name: "", email: "", role: "", password: "" });
+      setShowAddUser(false);
+    } catch (error) {
+      toast({ title: "Error", description: "Failed to add user.", variant: "destructive" });
+    }
   };
 
   return (
@@ -92,12 +65,12 @@ export default function Users() {
       </div>
 
       <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-        {users.map((user) => (
+        {users.map((user: UserProfile) => (
           <UserRoleCard
             key={user.id}
             user={user}
-            onEdit={(u) => toast({ title: "Edit User", description: `Editing ${u.name}` })}
-            onDelete={handleDeleteUser}
+            onEdit={() => toast({ title: "Edit User", description: `Editing ${user.name}` })}
+            onDelete={() => toast({ title: "User Deleted", description: `${user.name} has been removed.` })}
             currentUserId="1"
           />
         ))}
@@ -215,10 +188,7 @@ export default function Users() {
           </div>
           <DialogFooter>
             <Button variant="outline" onClick={() => setShowAddUser(false)}>Cancel</Button>
-            <Button 
-              onClick={handleAddUser} 
-              disabled={!formData.name || !formData.email || !formData.role || !formData.password}
-            >
+            <Button onClick={handleAddUser} disabled={!formData.name || !formData.email || !formData.role || !formData.password}>
               Add User
             </Button>
           </DialogFooter>

@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
@@ -9,66 +10,52 @@ import RecordPaymentDialog from "@/components/RecordPaymentDialog";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Search, UserPlus } from "lucide-react";
 import { useToast } from "@/hooks/use-toast";
-
-// todo: remove mock functionality
-const initialCustomers: Customer[] = [
-  { id: "1", name: "Rahul Sharma", phone: "9876543210", email: "rahul@email.com", creditLimit: 50000, currentBalance: 12500, lastTransaction: "2 days ago" },
-  { id: "2", name: "Priya Enterprises", phone: "9123456789", creditLimit: 100000, currentBalance: 115000, lastTransaction: "1 week ago" },
-  { id: "3", name: "Amit Kumar", phone: "9988776655", email: "amit.k@gmail.com", creditLimit: 25000, currentBalance: 0, lastTransaction: "Today" },
-  { id: "4", name: "Sanjay Traders", phone: "9876512345", creditLimit: 75000, currentBalance: 45000, lastTransaction: "3 days ago" },
-  { id: "5", name: "Neha Gupta", phone: "9123498765", email: "neha@shop.com", creditLimit: 30000, currentBalance: 8500, lastTransaction: "5 days ago" },
-];
-
-const mockLedgerEntries: LedgerEntry[] = [
-  { id: "1", date: "Jan 01, 2024", description: "Opening Balance", type: "debit", amount: 5000, balance: 5000 },
-  { id: "2", date: "Jan 05, 2024", description: "Invoice #INV-001 - Purchase", type: "debit", amount: 8500, balance: 13500 },
-  { id: "3", date: "Jan 10, 2024", description: "Payment Received - Cash", type: "credit", amount: 5000, balance: 8500 },
-  { id: "4", date: "Jan 12, 2024", description: "Invoice #INV-002 - Purchase", type: "debit", amount: 4000, balance: 12500 },
-];
+import { customersAPI, paymentsAPI } from "@/lib/api";
 
 export default function Customers() {
   const { toast } = useToast();
-  const [customers, setCustomers] = useState(initialCustomers);
+  const queryClient = useQueryClient();
   const [searchTerm, setSearchTerm] = useState("");
   const [showAddCustomer, setShowAddCustomer] = useState(false);
   const [showRecordPayment, setShowRecordPayment] = useState(false);
   const [showLedger, setShowLedger] = useState(false);
   const [selectedCustomer, setSelectedCustomer] = useState<Customer | null>(null);
 
-  const filteredCustomers = customers.filter((c) =>
-    c.name.toLowerCase().includes(searchTerm.toLowerCase()) ||
-    c.phone.includes(searchTerm)
+  const { data: customers = [] } = useQuery({
+    queryKey: ["/api/customers"],
+    queryFn: () => customersAPI.list(),
+  });
+
+  const { data: ledgerEntries = [] } = useQuery({
+    queryKey: ["/api/customers", selectedCustomer?.id, "ledger"],
+    queryFn: () => selectedCustomer ? customersAPI.getLedger(selectedCustomer.id) : Promise.resolve([]),
+    enabled: !!selectedCustomer,
+  });
+
+  const createCustomerMutation = useMutation({
+    mutationFn: (data: any) => customersAPI.create(data),
+    onSuccess: () => {
+      toast({ title: "Customer Added", description: "Customer created successfully." });
+      queryClient.invalidateQueries({ queryKey: ["/api/customers"] });
+      setShowAddCustomer(false);
+    },
+  });
+
+  const recordPaymentMutation = useMutation({
+    mutationFn: (data: any) => paymentsAPI.create(data),
+    onSuccess: () => {
+      toast({ title: "Payment Recorded", description: "Payment updated successfully." });
+      queryClient.invalidateQueries({ queryKey: ["/api/customers"] });
+      setShowRecordPayment(false);
+    },
+  });
+
+  const filteredCustomers = customers.filter((c: any) =>
+    c.name.toLowerCase().includes(searchTerm.toLowerCase()) || c.phone.includes(searchTerm)
   );
 
-  const customersWithBalance = filteredCustomers.filter((c) => c.currentBalance > 0);
-  const customersWithoutBalance = filteredCustomers.filter((c) => c.currentBalance === 0);
-
-  const handleAddCustomer = (customer: Omit<Customer, "id" | "currentBalance">) => {
-    const newCustomer: Customer = {
-      ...customer,
-      id: Date.now().toString(),
-      currentBalance: 0,
-    };
-    setCustomers((prev) => [...prev, newCustomer]);
-    toast({
-      title: "Customer Added",
-      description: `${customer.name} has been added.`,
-    });
-  };
-
-  const handleRecordPayment = (payment: { customerId: string; amount: number }) => {
-    setCustomers((prev) =>
-      prev.map((c) =>
-        c.id === payment.customerId
-          ? { ...c, currentBalance: Math.max(0, c.currentBalance - payment.amount) }
-          : c
-      )
-    );
-    toast({
-      title: "Payment Recorded",
-      description: `₹${payment.amount.toLocaleString()} payment recorded successfully.`,
-    });
-  };
+  const customersWithBalance = filteredCustomers.filter((c: any) => c.currentBalance > 0);
+  const customersWithoutBalance = filteredCustomers.filter((c: any) => c.currentBalance === 0);
 
   return (
     <div className="p-6 space-y-6">
@@ -90,20 +77,19 @@ export default function Customers() {
           value={searchTerm}
           onChange={(e) => setSearchTerm(e.target.value)}
           className="pl-9"
-          data-testid="input-search-customers"
         />
       </div>
 
       <Tabs defaultValue="all">
         <TabsList>
           <TabsTrigger value="all">All ({filteredCustomers.length})</TabsTrigger>
-          <TabsTrigger value="outstanding">With Balance ({customersWithBalance.length})</TabsTrigger>
-          <TabsTrigger value="clear">Cleared ({customersWithoutBalance.length})</TabsTrigger>
+          <TabsTrigger value="outstanding">Outstanding ({customersWithBalance.length})</TabsTrigger>
+          <TabsTrigger value="cleared">Cleared ({customersWithoutBalance.length})</TabsTrigger>
         </TabsList>
 
         <TabsContent value="all" className="mt-4">
           <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
-            {filteredCustomers.map((customer) => (
+            {filteredCustomers.map((customer: Customer) => (
               <CustomerCard
                 key={customer.id}
                 customer={customer}
@@ -122,7 +108,7 @@ export default function Customers() {
 
         <TabsContent value="outstanding" className="mt-4">
           <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
-            {customersWithBalance.map((customer) => (
+            {customersWithBalance.map((customer: any) => (
               <CustomerCard
                 key={customer.id}
                 customer={customer}
@@ -139,9 +125,9 @@ export default function Customers() {
           </div>
         </TabsContent>
 
-        <TabsContent value="clear" className="mt-4">
+        <TabsContent value="cleared" className="mt-4">
           <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
-            {customersWithoutBalance.map((customer) => (
+            {customersWithoutBalance.map((customer: any) => (
               <CustomerCard
                 key={customer.id}
                 customer={customer}
@@ -162,14 +148,21 @@ export default function Customers() {
       <AddCustomerDialog
         open={showAddCustomer}
         onOpenChange={setShowAddCustomer}
-        onSave={handleAddCustomer}
+        onSave={(data) => createCustomerMutation.mutate(data)}
       />
 
       <RecordPaymentDialog
         open={showRecordPayment}
         onOpenChange={setShowRecordPayment}
         customer={selectedCustomer}
-        onSave={handleRecordPayment}
+        onSave={(payment) => recordPaymentMutation.mutate({
+          entityType: "customer",
+          entityId: selectedCustomer!.id,
+          amount: payment.amount,
+          method: payment.method,
+          paymentDate: payment.date,
+          notes: payment.notes
+        })}
       />
 
       <Dialog open={showLedger} onOpenChange={setShowLedger}>
@@ -180,8 +173,15 @@ export default function Customers() {
           {selectedCustomer && (
             <LedgerTable
               entityName={selectedCustomer.name}
-              entries={mockLedgerEntries}
-              currentBalance={selectedCustomer.currentBalance}
+              entries={ledgerEntries.map((e: any) => ({
+                id: e.id,
+                date: new Date(e.createdAt).toLocaleDateString(),
+                description: e.description,
+                type: e.type === "debit" ? "debit" : "credit",
+                amount: parseFloat(e.amount),
+                balance: parseFloat(e.balance)
+              }))}
+              currentBalance={selectedCustomer.currentBalance as any}
             />
           )}
         </DialogContent>

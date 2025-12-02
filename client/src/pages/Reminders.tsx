@@ -1,45 +1,45 @@
-import { useState } from "react";
+import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Badge } from "@/components/ui/badge";
 import ReminderCard, { type Reminder } from "@/components/ReminderCard";
 import { useToast } from "@/hooks/use-toast";
-
-// todo: remove mock functionality
-const initialReminders: Reminder[] = [
-  { id: "1", type: "customer", name: "Rahul Sharma", amount: 12500, dueDate: "Jan 10, 2024", daysOverdue: 5, status: "overdue" },
-  { id: "2", type: "customer", name: "Priya Enterprises", amount: 45000, dueDate: "Jan 8, 2024", daysOverdue: 7, status: "overdue" },
-  { id: "3", type: "supplier", name: "ABC Distributors", amount: 45000, dueDate: "Jan 15, 2024", status: "due_today" },
-  { id: "4", type: "customer", name: "Sanjay Traders", amount: 18000, dueDate: "Jan 15, 2024", status: "due_today" },
-  { id: "5", type: "customer", name: "Neha Gupta", amount: 8500, dueDate: "Jan 20, 2024", status: "upcoming" },
-  { id: "6", type: "supplier", name: "Metro Supplies", amount: 28000, dueDate: "Jan 22, 2024", status: "upcoming" },
-  { id: "7", type: "supplier", name: "Fresh Foods Ltd", amount: 62000, dueDate: "Jan 25, 2024", status: "upcoming" },
-];
+import { remindersAPI } from "@/lib/api";
 
 export default function Reminders() {
   const { toast } = useToast();
-  const [reminders, setReminders] = useState(initialReminders);
+  const queryClient = useQueryClient();
 
-  const overdueReminders = reminders.filter((r) => r.status === "overdue");
-  const dueTodayReminders = reminders.filter((r) => r.status === "due_today");
-  const upcomingReminders = reminders.filter((r) => r.status === "upcoming");
+  const { data: reminders = [] } = useQuery({
+    queryKey: ["/api/reminders"],
+    queryFn: () => remindersAPI.list(),
+  });
 
-  const customerReminders = reminders.filter((r) => r.type === "customer");
-  const supplierReminders = reminders.filter((r) => r.type === "supplier");
+  const updateReminderMutation = useMutation({
+    mutationFn: (data: any) => remindersAPI.update(data.id, data),
+    onSuccess: () => {
+      toast({ title: "Reminder Updated", description: "Reminder status updated successfully." });
+      queryClient.invalidateQueries({ queryKey: ["/api/reminders"] });
+    },
+  });
 
-  const handleMarkPaid = (reminder: Reminder) => {
-    setReminders((prev) => prev.filter((r) => r.id !== reminder.id));
-    toast({
-      title: "Marked as Paid",
-      description: `${reminder.name}'s ${reminder.type === "customer" ? "collection" : "payment"} of ₹${reminder.amount.toLocaleString()} marked as complete.`,
-    });
-  };
+  const overdueReminders = reminders.filter((r: any) => {
+    const dueDate = new Date(r.dueDate);
+    return dueDate < new Date() && r.status !== "completed";
+  });
 
-  const handleSnooze = (reminder: Reminder) => {
-    toast({
-      title: "Snoozed",
-      description: `Reminder for ${reminder.name} snoozed for 3 days.`,
-    });
-  };
+  const dueTodayReminders = reminders.filter((r: any) => {
+    const dueDate = new Date(r.dueDate);
+    const today = new Date();
+    return dueDate.toDateString() === today.toDateString() && r.status !== "completed";
+  });
+
+  const upcomingReminders = reminders.filter((r: any) => {
+    const dueDate = new Date(r.dueDate);
+    return dueDate > new Date() && r.status !== "completed";
+  });
+
+  const customerReminders = reminders.filter((r: any) => r.entityType === "customer");
+  const supplierReminders = reminders.filter((r: any) => r.entityType === "supplier");
 
   return (
     <div className="p-6 space-y-6">
@@ -55,25 +55,25 @@ export default function Reminders() {
             <Badge variant="destructive">{overdueReminders.length}</Badge>
           </div>
           <p className="text-2xl font-semibold mt-1 text-red-700 dark:text-red-400 tabular-nums">
-            ₹{overdueReminders.reduce((sum, r) => sum + r.amount, 0).toLocaleString()}
+            ₹{overdueReminders.reduce((sum: number, r: any) => sum + parseFloat(r.amount), 0).toLocaleString()}
           </p>
         </div>
         <div className="p-4 rounded-md bg-amber-50 dark:bg-amber-900/20 border border-amber-200 dark:border-amber-900/50">
           <div className="flex items-center justify-between">
             <span className="text-sm text-amber-700 dark:text-amber-400">Due Today</span>
-            <Badge variant="secondary" className="bg-amber-100 text-amber-700 dark:bg-amber-900/30 dark:text-amber-400">{dueTodayReminders.length}</Badge>
+            <Badge className="bg-amber-100 text-amber-700 dark:bg-amber-900/30 dark:text-amber-400">{dueTodayReminders.length}</Badge>
           </div>
           <p className="text-2xl font-semibold mt-1 text-amber-700 dark:text-amber-400 tabular-nums">
-            ₹{dueTodayReminders.reduce((sum, r) => sum + r.amount, 0).toLocaleString()}
+            ₹{dueTodayReminders.reduce((sum: number, r: any) => sum + parseFloat(r.amount), 0).toLocaleString()}
           </p>
         </div>
         <div className="p-4 rounded-md bg-blue-50 dark:bg-blue-900/20 border border-blue-200 dark:border-blue-900/50">
           <div className="flex items-center justify-between">
             <span className="text-sm text-blue-700 dark:text-blue-400">Upcoming</span>
-            <Badge variant="secondary" className="bg-blue-100 text-blue-700 dark:bg-blue-900/30 dark:text-blue-400">{upcomingReminders.length}</Badge>
+            <Badge className="bg-blue-100 text-blue-700 dark:bg-blue-900/30 dark:text-blue-400">{upcomingReminders.length}</Badge>
           </div>
           <p className="text-2xl font-semibold mt-1 text-blue-700 dark:text-blue-400 tabular-nums">
-            ₹{upcomingReminders.reduce((sum, r) => sum + r.amount, 0).toLocaleString()}
+            ₹{upcomingReminders.reduce((sum: number, r: any) => sum + parseFloat(r.amount), 0).toLocaleString()}
           </p>
         </div>
       </div>
@@ -81,12 +81,8 @@ export default function Reminders() {
       <Tabs defaultValue="all">
         <TabsList>
           <TabsTrigger value="all">All ({reminders.length})</TabsTrigger>
-          <TabsTrigger value="collections">
-            Collections ({customerReminders.length})
-          </TabsTrigger>
-          <TabsTrigger value="payments">
-            Payments ({supplierReminders.length})
-          </TabsTrigger>
+          <TabsTrigger value="collections">Collections ({customerReminders.length})</TabsTrigger>
+          <TabsTrigger value="payments">Payments ({supplierReminders.length})</TabsTrigger>
         </TabsList>
 
         <TabsContent value="all" className="mt-6">
@@ -95,12 +91,12 @@ export default function Reminders() {
               <div>
                 <h3 className="text-sm font-medium text-red-600 dark:text-red-400 mb-3">Overdue</h3>
                 <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
-                  {overdueReminders.map((reminder) => (
+                  {overdueReminders.map((reminder: any) => (
                     <ReminderCard
                       key={reminder.id}
-                      reminder={reminder}
-                      onMarkPaid={handleMarkPaid}
-                      onSnooze={handleSnooze}
+                      reminder={reminder as Reminder}
+                      onMarkPaid={() => updateReminderMutation.mutate({ id: reminder.id, status: "completed" })}
+                      onSnooze={() => toast({ title: "Snoozed", description: "Reminder snoozed for 3 days." })}
                     />
                   ))}
                 </div>
@@ -111,12 +107,12 @@ export default function Reminders() {
               <div>
                 <h3 className="text-sm font-medium text-amber-600 dark:text-amber-400 mb-3">Due Today</h3>
                 <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
-                  {dueTodayReminders.map((reminder) => (
+                  {dueTodayReminders.map((reminder: any) => (
                     <ReminderCard
                       key={reminder.id}
-                      reminder={reminder}
-                      onMarkPaid={handleMarkPaid}
-                      onSnooze={handleSnooze}
+                      reminder={reminder as Reminder}
+                      onMarkPaid={() => updateReminderMutation.mutate({ id: reminder.id, status: "completed" })}
+                      onSnooze={() => toast({ title: "Snoozed", description: "Reminder snoozed for 3 days." })}
                     />
                   ))}
                 </div>
@@ -127,12 +123,12 @@ export default function Reminders() {
               <div>
                 <h3 className="text-sm font-medium text-blue-600 dark:text-blue-400 mb-3">Upcoming</h3>
                 <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
-                  {upcomingReminders.map((reminder) => (
+                  {upcomingReminders.map((reminder: any) => (
                     <ReminderCard
                       key={reminder.id}
-                      reminder={reminder}
-                      onMarkPaid={handleMarkPaid}
-                      onSnooze={handleSnooze}
+                      reminder={reminder as Reminder}
+                      onMarkPaid={() => updateReminderMutation.mutate({ id: reminder.id, status: "completed" })}
+                      onSnooze={() => toast({ title: "Snoozed", description: "Reminder snoozed for 3 days." })}
                     />
                   ))}
                 </div>
@@ -143,12 +139,12 @@ export default function Reminders() {
 
         <TabsContent value="collections" className="mt-6">
           <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
-            {customerReminders.map((reminder) => (
+            {customerReminders.map((reminder: any) => (
               <ReminderCard
                 key={reminder.id}
-                reminder={reminder}
-                onMarkPaid={handleMarkPaid}
-                onSnooze={handleSnooze}
+                reminder={reminder as Reminder}
+                onMarkPaid={() => updateReminderMutation.mutate({ id: reminder.id, status: "completed" })}
+                onSnooze={() => toast({ title: "Snoozed", description: "Reminder snoozed for 3 days." })}
               />
             ))}
           </div>
@@ -156,12 +152,12 @@ export default function Reminders() {
 
         <TabsContent value="payments" className="mt-6">
           <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
-            {supplierReminders.map((reminder) => (
+            {supplierReminders.map((reminder: any) => (
               <ReminderCard
                 key={reminder.id}
-                reminder={reminder}
-                onMarkPaid={handleMarkPaid}
-                onSnooze={handleSnooze}
+                reminder={reminder as Reminder}
+                onMarkPaid={() => updateReminderMutation.mutate({ id: reminder.id, status: "completed" })}
+                onSnooze={() => toast({ title: "Snoozed", description: "Reminder snoozed for 3 days." })}
               />
             ))}
           </div>
