@@ -24,7 +24,10 @@ import {
   Settings,
   UserCog,
   Store,
+  LogOut,
 } from "lucide-react";
+import { Button } from "@/components/ui/button";
+import { useAuth } from "@/lib/auth-context";
 
 const mainMenuItems = [
   { title: "Dashboard", url: "/", icon: LayoutDashboard },
@@ -44,13 +47,13 @@ const settingsMenuItems = [
   { title: "Settings", url: "/settings", icon: Settings },
 ];
 
-interface AppSidebarProps {
-  userName?: string;
-  userRole?: string;
-}
-
-export function AppSidebar({ userName = "Rajesh Kumar", userRole = "Admin" }: AppSidebarProps) {
+export function AppSidebar() {
   const [location] = useLocation();
+  const { user, logout } = useAuth();
+
+  // Fallback display if user is not loaded
+  const displayName = user?.name || "User";
+  const displayRole = user?.role ? user.role.charAt(0).toUpperCase() + user.role.slice(1) : "Guest";
 
   const renderMenuItem = (item: { title: string; url: string; icon: React.ElementType; badge?: number }) => {
     const isActive = location === item.url;
@@ -116,18 +119,28 @@ export function AppSidebar({ userName = "Rajesh Kumar", userRole = "Admin" }: Ap
         </SidebarGroup>
       </SidebarContent>
 
-      <SidebarFooter className="p-4 border-t">
+      <SidebarFooter className="p-4 border-t space-y-3">
         <div className="flex items-center gap-3">
           <Avatar>
             <AvatarFallback className="bg-primary/10 text-primary">
-              {userName.split(" ").map(n => n[0]).join("").slice(0, 2)}
+              {displayName.split(" ").map(n => n[0]).join("").slice(0, 2)}
             </AvatarFallback>
           </Avatar>
           <div className="flex-1 min-w-0">
-            <p className="text-sm font-medium truncate">{userName}</p>
-            <p className="text-xs text-muted-foreground">{userRole}</p>
+            <p className="text-sm font-medium truncate">{displayName}</p>
+            <p className="text-xs text-muted-foreground">{displayRole}</p>
           </div>
         </div>
+        <Button 
+          variant="outline" 
+          size="sm" 
+          className="w-full justify-start"
+          onClick={logout}
+          data-testid="btn-logout"
+        >
+          <LogOut className="h-4 w-4 mr-2" />
+          Logout
+        </Button>
       </SidebarFooter>
     </Sidebar>
   );
