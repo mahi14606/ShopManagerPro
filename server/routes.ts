@@ -185,13 +185,21 @@ export async function registerRoutes(
       const customer = await storage.getCustomer(parsed.data.entityId);
       if (customer) {
         const newBalance = Math.max(0, parseFloat(customer.currentBalance.toString()) - parseFloat(parsed.data.amount.toString()));
-        await storage.updateCustomer(parsed.data.entityId, { currentBalance: newBalance as any });
+        // Direct DB update for calculated field
+        const { db } = await import("./db");
+        const { customers } = await import("@shared/schema");
+        const { eq } = await import("drizzle-orm");
+        await db.update(customers).set({ currentBalance: newBalance as any }).where(eq(customers.id, parsed.data.entityId));
       }
     } else if (parsed.data.entityType === "supplier") {
       const supplier = await storage.getSupplier(parsed.data.entityId);
       if (supplier) {
         const newBalance = Math.max(0, parseFloat(supplier.pendingAmount.toString()) - parseFloat(parsed.data.amount.toString()));
-        await storage.updateSupplier(parsed.data.entityId, { pendingAmount: newBalance as any });
+        // Direct DB update for calculated field
+        const { db } = await import("./db");
+        const { suppliers } = await import("@shared/schema");
+        const { eq } = await import("drizzle-orm");
+        await db.update(suppliers).set({ pendingAmount: newBalance as any }).where(eq(suppliers.id, parsed.data.entityId));
       }
     }
 

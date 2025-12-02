@@ -1,22 +1,57 @@
-import { useState } from "react";
+import { useState, useEffect } from "react";
+import { useQuery } from "@tanstack/react-query";
 import MetricCard from "@/components/MetricCard";
 import QuickActionCard from "@/components/QuickActionCard";
 import RecentActivity, { type ActivityItem } from "@/components/RecentActivity";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { IndianRupee, AlertTriangle, CreditCard, Package, ShoppingCart, Receipt, Users, Truck, Bell } from "lucide-react";
 import { useLocation } from "wouter";
-
-// todo: remove mock functionality
-const mockActivities: ActivityItem[] = [
-  { id: "1", type: "sale", description: "Sale to Rahul Sharma - 5 items", amount: 2450, timestamp: "2 min ago" },
-  { id: "2", type: "payment_received", description: "Payment from Priya Enterprises", amount: 15000, timestamp: "15 min ago" },
-  { id: "3", type: "stock", description: "Added 50 units of Rice Premium", timestamp: "1 hour ago" },
-  { id: "4", type: "payment_made", description: "Paid to ABC Distributors", amount: 25000, timestamp: "2 hours ago" },
-  { id: "5", type: "sale", description: "Sale to Walk-in Customer - 2 items", amount: 890, timestamp: "3 hours ago" },
-];
+import { salesAPI, productsAPI, customersAPI, suppliersAPI } from "@/lib/api";
+import { Skeleton } from "@/components/ui/skeleton";
 
 export default function Dashboard() {
   const [, setLocation] = useLocation();
+
+  const { data: salesData = [] } = useQuery({
+    queryKey: ["/api/sales"],
+    queryFn: () => salesAPI.list(),
+  });
+
+  const { data: productsData = [] } = useQuery({
+    queryKey: ["/api/products"],
+    queryFn: () => productsAPI.list(),
+  });
+
+  const { data: customersData = [] } = useQuery({
+    queryKey: ["/api/customers"],
+    queryFn: () => customersAPI.list(),
+  });
+
+  const { data: suppliersData = [] } = useQuery({
+    queryKey: ["/api/suppliers"],
+    queryFn: () => suppliersAPI.list(),
+  });
+
+  // Calculate metrics from real data
+  const todaySales = salesData
+    .filter((s: any) => new Date(s.createdAt).toDateString() === new Date().toDateString())
+    .reduce((sum: number, s: any) => sum + parseFloat(s.grandTotal), 0);
+
+  const todayTransactions = salesData.filter(
+    (s: any) => new Date(s.createdAt).toDateString() === new Date().toDateString()
+  ).length;
+
+  const pendingCollections = customersData.reduce((sum: number, c: any) => sum + parseFloat(c.currentBalance), 0);
+
+  const lowStockItems = productsData.filter((p: any) => parseInt(p.stock) <= 10).length;
+
+  const activities: ActivityItem[] = salesData.slice(0, 5).map((s: any) => ({
+    id: s.id,
+    type: "sale",
+    description: `Sale ${s.billNumber}`,
+    amount: parseFloat(s.grandTotal),
+    timestamp: new Date(s.createdAt).toLocaleTimeString(),
+  }));
 
   return (
     <div className="p-6 space-y-6">
@@ -28,27 +63,27 @@ export default function Dashboard() {
       <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
         <MetricCard
           title="Today's Sales"
-          value="₹24,500"
+          value={`₹${todaySales.toLocaleString(undefined, { maximumFractionDigits: 0 })}`}
           icon={<IndianRupee className="h-5 w-5" />}
           trend={{ value: 12.5, isPositive: true }}
-          subtitle="32 transactions"
+          subtitle={`${todayTransactions} transactions`}
         />
         <MetricCard
           title="Pending Collections"
-          value="₹1,82,000"
+          value={`₹${pendingCollections.toLocaleString(undefined, { maximumFractionDigits: 0 })}`}
           icon={<CreditCard className="h-5 w-5" />}
           trend={{ value: -5.2, isPositive: false }}
-          subtitle="18 customers"
+          subtitle={`${customersData.length} customers`}
         />
         <MetricCard
           title="Low Stock Items"
-          value="12"
+          value={lowStockItems.toString()}
           icon={<AlertTriangle className="h-5 w-5" />}
           subtitle="Action required"
         />
         <MetricCard
           title="Total Products"
-          value="1,245"
+          value={productsData.length.toString()}
           icon={<Package className="h-5 w-5" />}
           trend={{ value: 3.1, isPositive: true }}
           subtitle="In inventory"
@@ -100,7 +135,7 @@ export default function Dashboard() {
         </div>
 
         <div>
-          <RecentActivity activities={mockActivities} />
+          <RecentActivity activities={activities} />
         </div>
       </div>
     </div>
